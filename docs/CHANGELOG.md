@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Every measured row of an entry-point, load-test or production run says whether to act: `act` with its next step, or why not (`covered` by a caller whose step removes the call, `waits` on a blocking helper, `expected` work, `investigate`), on `repowise health`, `get_health` and the Performance tab.
+- **`perf measure --check` keeps behaviour fixed while it times a change.** `--check "<tests>"` runs a behaviour check once on each side before timing. When the head fails it there is no speed verdict: the verdict is `behaviour_changed`, nothing is timed and the exit code is 1. A base that fails is refused, and `--against` reruns the check the baseline passed. A measured row's `verify` (the Performance tab, `repowise health`, the REST `measured` route and the change-risk `measured` block) names the row's tests as that check when pytest runs them; a row without such tests reads exactly as before.
 
 ### Changed
 

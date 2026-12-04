@@ -38,7 +38,7 @@ Measured (entry_point "repowise status" at 3f9c2b7, 0 days old: repo code itself
      why: 96% of it is filesystem metadata calls during a directory walk (57% is_file, 25% select_recursive, 15% stat): a stat per entry
      driven by: status_cmd.py::_workspace_rows 100%
      self 9% of the run (7% to 11%) · with callees 12% · 63 samples · 2 callers · owner Ada · last changed 2026-10-03 (abcdef1, #42) · test that ran it tests/unit/cli/test_status_storage.py::test_sums
-     verify: repowise perf measure --save before -- repowise status before the change, then --against before after it
+     verify: repowise perf measure --save before --check "pytest tests/unit/cli/test_status_storage.py::test_sums" -- repowise status before the change, then --against before after it
 ```
 
 A row with a next step from an entry-point, load-test or production run becomes
@@ -76,7 +76,9 @@ ratio clears the band the control measured on this machine in the same session.
 A result that looks like a change but does not clear the band runs up to twice
 the rounds and is decided once more, held to a 97.5% interval.
 CPU time, child processes included, sits next to wall time, and every saved run
-records the machine it ran on. The rules are under
+records the machine it ran on. `--check "<tests>"` runs a behaviour check on each
+side first: when the head fails it, the verdict is `behaviour_changed` and
+nothing is timed. A measured row's `verify` names its tests as that check. The rules are under
 [`perf measure`](../reference/CLI_REFERENCE.md#repowise-perf-measure----command).
 
 ### What got slower, and which commit did it
@@ -1112,6 +1114,9 @@ regressed benchmark ran; time never gates. The other gates: [Repowise in CI](../
     `go test -run '^$' -bench ...` or `pytest ... --benchmark-only`): it times the
     function alone. Otherwise the workload's own rerun (`verify_basis: workload`:
     `repowise perf measure` for an entry point, the load again for a load test).
+    When the row's tests run under one command (pytest today), an entry point's
+    `perf measure` names it as `--check`, so a fix that changes behaviour gets
+    no speed verdict; a row without such tests reads as before.
     A unit-test run has neither.
   - **Slower**: in `get_health`, a row a slower comparison names says so
     (`slower`: its own measure that got worse and the commits that changed it).

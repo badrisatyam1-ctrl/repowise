@@ -57,7 +57,10 @@ _UNMAPPED = RowTests(None, None)
 
 
 def row_verify(
-    benchmark: str | None, workload_name: str | None, workload_class: str | None
+    benchmark: str | None,
+    workload_name: str | None,
+    workload_class: str | None,
+    tests: Sequence[str] | None = None,
 ) -> tuple[str | None, str | None]:
     """The row's one verify command and its basis (:data:`VERIFY_BENCHMARK` or
     :data:`VERIFY_WORKLOAD`); ``(None, None)`` when neither has one.
@@ -65,11 +68,32 @@ def row_verify(
     *benchmark* is the command that reruns the benchmarks measuring the
     function (:func:`.function_tests.benchmark_command`). It wins: it times the
     function alone, where a workload rerun times everything else that ran.
+    *tests* are the row's tests (:func:`.function_tests.row_tests`): a
+    workload rerun runs them as its behaviour check (:func:`row_check`).
     """
     if benchmark:
         return benchmark, VERIFY_BENCHMARK
-    command = verify_command(workload_name, workload_class)
+    command = verify_command(workload_name, workload_class, row_check(tests))
     return (command, VERIFY_WORKLOAD) if command else (None, None)
+
+
+def row_check(tests: Sequence[str] | None) -> str | None:
+    """The one command that runs *tests*, for ``perf measure --check``.
+
+    ``None`` without tests, when they need more than one command, or when
+    the command holds a ``"`` the quoted flag could not carry: the verify
+    text then stays as it was, never a check that would not run. Ceiling:
+    only runners :func:`commands_for_tests` names without a stored run
+    table (pytest) get a check.
+    """
+    if not tests:
+        return None
+    from repowise.core.analysis.health.refactoring.commands import commands_for_tests
+
+    commands = commands_for_tests(list(tests))
+    if len(commands) != 1 or '"' in commands[0]:
+        return None
+    return commands[0]
 
 
 def row_step(
@@ -301,7 +325,7 @@ def action_row(
     """
     symbol_id = measured.symbol_id
     listed, shares = weighted_callers(callers, drivers_json, ROW_CALLERS)
-    verify, basis = row_verify(benchmark, workload_name, workload_class)
+    verify, basis = row_verify(benchmark, workload_name, workload_class, tests.tests)
     history = history or {}
     return ActionRow(
         symbol_id=symbol_id,
@@ -603,6 +627,7 @@ __all__ = [
     "ActionRow",
     "action_row",
     "route_facts",
+    "row_check",
     "row_compact",
     "row_explain",
     "row_slower",

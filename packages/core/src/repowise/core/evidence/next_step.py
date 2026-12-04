@@ -549,15 +549,23 @@ class NextStep:
         return {k: v for k, v in asdict(self).items() if v is not None}
 
 
-def verify_command(workload_name: str | None, workload_class: str | None) -> str | None:
+def verify_command(
+    workload_name: str | None, workload_class: str | None, check: str | None = None
+) -> str | None:
     """How to check a change against *workload_name*: ``perf measure`` for an
     entry point (its name is the command), the load run again for a load test,
-    the next window for production."""
+    the next window for production.
+
+    *check* is the command running the function's tests: ``perf measure``
+    runs it on each side as its ``--check``, so a fix that changes behaviour
+    gets no speed verdict. Without one the text is as it always was.
+    """
     if not workload_name:
         return None
     if workload_class == "entry_point":
+        flag = f' --check "{check}"' if check else ""
         return (
-            f"repowise perf measure --save before -- {workload_name} before the change, "
+            f"repowise perf measure --save before{flag} -- {workload_name} before the change, "
             "then --against before after it"
         )
     if workload_class == "load_test":
