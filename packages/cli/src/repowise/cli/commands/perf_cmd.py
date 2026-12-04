@@ -171,8 +171,9 @@ def perf_measure_command(
     (user + system, child processes included) is shown next to wall time.
 
     --check runs a behaviour check once on each side before timing: when it
-    fails on head the verdict is Behaviour changed and nothing is timed. A
-    base that fails its check is refused. --save stores the check and
+    fails on head twice the verdict is Behaviour changed and nothing is timed.
+    A base that fails its check, or a head check that times out or passes on
+    its second run (flaky), is refused. --save stores the check and
     --against runs it again unless given its own.
 
     Exit codes: 0 saved, faster, noise or too cheap; 1 slower or behaviour
@@ -271,6 +272,35 @@ class _Job:
                 ),
             )
 
+    def check_head(self, check: str, base: str | None, *, baseline: str | None) -> dict[str, Any]:
+        """Run *check* on head; exit with ``behaviour_changed`` when it fails twice.
+
+        A check that does not finish, or fails once and then passes, cannot
+        say whether behaviour changed: nothing is measured (exit 2).
+        """
+        run = self.run_check(check, self.here)
+        if run.ok:
+            return _check_doc(check, base)
+        if run.timed_out:
+            cannot_evaluate(
+                self.fmt,
+                "check_timed_out",
+                f"the check `{check}` did not finish on head within {self.timeout:g} s; "
+                "nothing was timed. Raise --timeout",
+            )
+        again = self.run_check(check, self.here)
+        if again.ok:
+            cannot_evaluate(
+                self.fmt,
+                "check_flaky",
+                _with_tail(
+                    f"the check `{check}` failed on head, then passed when run again: a "
+                    "flaky check cannot say whether behaviour changed; nothing was timed",
+                    run,
+                ),
+            )
+        _emit_behaviour_changed(self, check, again, base, baseline=baseline)
+
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
@@ -312,11 +342,8 @@ def _against(job: _Job, name: str) -> None:
     check = _against_check(job, baseline)
     checked = None
     if check:
-        run = job.run_check(check, job.here)
         base_state = "passed" if baseline.check == check else None
-        if not run.ok:
-            _emit_behaviour_changed(job, check, run, base_state, baseline=baseline.name)
-        checked = _check_doc(check, base_state)
+        checked = job.check_head(check, base_state, baseline=baseline.name)
     job.announce(paired=False)
     head = job.collect()
     if _same_code(baseline.side, head):
@@ -375,10 +402,7 @@ def _interleaved(job: _Job, base_root: Path) -> None:
     checked = None
     if job.check:
         job.refuse_failing_base(job.check, base_root)
-        run = job.run_check(job.check, job.here)
-        if not run.ok:
-            _emit_behaviour_changed(job, job.check, run, "passed", baseline=None)
-        checked = _check_doc(job.check, "passed")
+        checked = job.check_head(job.check, "passed", baseline=None)
     job.announce(paired=True)
     rng = random.Random()
     runs = collect_rounds(

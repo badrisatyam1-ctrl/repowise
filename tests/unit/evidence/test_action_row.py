@@ -258,6 +258,9 @@ def test_a_workload_rerun_runs_the_rows_tests_as_its_behaviour_check() -> None:
     assert "--check" not in row_verify(None, "api", "load_test", tests)[0]
 
 
-def test_a_check_command_holding_a_double_quote_is_left_out() -> None:
-    assert row_check(['tests/a "b".py::test_x']) is None
+def test_a_check_a_shell_would_change_or_cut_short_is_left_out() -> None:
     assert row_check(["tests/test_a.py::test_x"]) == "pytest tests/test_a.py::test_x"
+    for odd in ('tests/a "b".py::test_x', "tests/test_a.py::test_$x", "tests/test_a.py::t%PATH%"):
+        assert row_check([odd]) is None
+    # A Go test the pytest command would leave out: no check at all.
+    assert row_check(["tests/test_a.py::test_x", "pkg/serve_test.go::TestServe"]) is None

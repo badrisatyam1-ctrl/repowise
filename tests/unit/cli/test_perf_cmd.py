@@ -27,7 +27,7 @@ def _fake_runner(
     *,
     fail_at: int = 0,
     spawn: float = 0.001,
-    failing_checks: Callable[[Path], bool] = lambda _cwd: False,
+    failing_checks: Callable[[Path], bool | str] = lambda _cwd: False,
 ):
     """Patch the runner: run *i* in *cwd* takes ``seconds_for(cwd, i)``.
 
@@ -45,6 +45,8 @@ def _fake_runner(
             assert not measure_cpu
             calls.checks.append((command, cwd))
             failed = failing_checks(cwd)
+            if failed == "timeout":
+                return CommandRun(None, 0.1, True, "")
             return CommandRun(1 if failed else 0, 0.1, False, "FAILED test_x" if failed else "")
         assert measure_cpu
         calls.append((command, cwd))
@@ -362,6 +364,30 @@ def test_a_head_that_fails_its_check_gets_no_speed_verdict(
     assert (doc["check"]["base"], doc["check"]["head"]) == ("passed", "failed")
 
 
+def test_a_flaky_or_unfinished_head_check_measures_nothing(
+    repo: Path, tmp_path_factory, monkeypatch
+) -> None:
+    base_dir = tmp_path_factory.mktemp("base").resolve()
+    head_runs = iter([True, False])
+    calls = _fake_runner(
+        monkeypatch,
+        _steady(1.0),
+        failing_checks=lambda cwd: cwd != base_dir and next(head_runs),
+    )
+    args = ("--base-dir", str(base_dir), "--check", "check -q", "--format", "json", "--", "make")
+    result = _invoke(*args)
+    assert result.exit_code == 2
+    assert json.loads(result.stdout)["error"] == "check_flaky"
+    assert calls == []
+
+    _fake_runner(
+        monkeypatch, _steady(1.0), failing_checks=lambda cwd: cwd != base_dir and "timeout"
+    )
+    result = _invoke(*args)
+    assert result.exit_code == 2
+    assert json.loads(result.stdout)["error"] == "check_timed_out"
+
+
 def test_a_base_that_fails_its_check_is_refused(repo: Path, monkeypatch) -> None:
     calls = _fake_runner(monkeypatch, _steady(1.0), failing_checks=lambda _cwd: True)
     result = _invoke("--save", "base", "--check", "check -q", "--format", "json", "--", "make")
@@ -379,7 +405,8 @@ def test_against_reruns_the_check_the_baseline_passed(repo: Path, monkeypatch) -
     assert result.exit_code == 1
     doc = json.loads(result.stdout)
     assert doc["verdict"] == "behaviour_changed" and doc["mode"] == "before_after"
-    assert calls.checks == [("check -q", repo.resolve())] and calls == []
+    # A failing head check runs twice before it reads as changed behaviour.
+    assert calls.checks == [("check -q", repo.resolve())] * 2 and calls == []
 
     _fake_runner(monkeypatch, _steady(1.0))
     passed = json.loads(_invoke("--against", "base", "--format", "json", "--", "make").stdout)

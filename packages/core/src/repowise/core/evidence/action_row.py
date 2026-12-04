@@ -80,20 +80,29 @@ def row_verify(
 def row_check(tests: Sequence[str] | None) -> str | None:
     """The one command that runs *tests*, for ``perf measure --check``.
 
-    ``None`` without tests, when they need more than one command, or when
-    the command holds a ``"`` the quoted flag could not carry: the verify
-    text then stays as it was, never a check that would not run. Ceiling:
-    only runners :func:`commands_for_tests` names without a stored run
-    table (pytest) get a check.
+    ``None`` without tests, when one of them is not a Python test (the check
+    would leave it out), or when the command holds a character a shell would
+    expand inside the quoted flag (``"``, ``$``, a backtick, a backslash, ``!``,
+    ``%``): the verify text then stays as it was, never a check that runs
+    something else. Ceiling: only pytest tests get a check; other runners need
+    the stored run table :func:`commands_for_tests` takes.
     """
     if not tests:
         return None
     from repowise.core.analysis.health.refactoring.commands import commands_for_tests
+    from repowise.core.test_runners import PYTHON_SUFFIXES
+    from repowise.core.test_runners.packages import file_of_test
 
+    if not all(file_of_test(t).endswith(PYTHON_SUFFIXES) for t in tests):
+        return None
     commands = commands_for_tests(list(tests))
-    if len(commands) != 1 or '"' in commands[0]:
+    if len(commands) != 1 or any(ch in commands[0] for ch in _SHELL_EXPANDS):
         return None
     return commands[0]
+
+
+#: Characters a shell expands inside a double-quoted ``--check`` value.
+_SHELL_EXPANDS = frozenset('"$`\\!%')
 
 
 def row_step(

@@ -1610,11 +1610,13 @@ repowise perf measure --base-dir ../main-checkout -- python -m mypkg build
 | `--format` | `table` or `json`. | `table` |
 
 - Pass exactly one of `--save`, `--against` and `--base-dir`.
-- With `--check`, a base that fails its check is refused (exit `2`), and a head that fails it gets
-  no speed verdict: the verdict is `behaviour_changed`, nothing is timed, the check's last output is
-  printed and the exit code is `1`. The JSON `check` is `{"command", "base", "head"}` (`passed`,
+- With `--check`, a base that fails its check is refused (exit `2`). A head that fails it is
+  checked again; failing twice, it gets no speed verdict: the verdict is `behaviour_changed`,
+  nothing is timed, the check's last output is printed and the exit code is `1`. A head check
+  that times out, or fails and then passes (flaky), measures nothing (exit `2`). The JSON `check` is `{"command", "base", "head"}` (`passed`,
   `failed`, or `null` for a side not checked), `null` without a check. A measured row's `verify`
-  names the row's tests as the check when one command runs them.
+  names the row's tests as the check when all of them are pytest tests and none holds a character a
+  shell would expand.
 - The verdict is `faster`, `slower`, `noise` or `too_cheap`, always printed with the ratio (head over
   base) and its 95% bootstrap interval. It is `faster` only when the whole interval sits below
   `1 - band` and `slower` only when it sits above `1 + band`; anything else is `noise`.
