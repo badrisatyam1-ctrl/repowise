@@ -32,6 +32,7 @@ dominant callee, no owner or last change without the function's own blame row
 from __future__ import annotations
 
 import posixpath
+import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -81,9 +82,10 @@ def row_check(tests: Sequence[str] | None) -> str | None:
     """The one command that runs *tests*, for ``perf measure --check``.
 
     ``None`` without tests, when one of them is not a Python test (the check
-    would leave it out), or when the command holds a character a shell would
-    expand inside the quoted flag (``"``, ``$``, a backtick, a backslash, ``!``,
-    ``%``): the verify text then stays as it was, never a check that runs
+    would leave it out), or when the command holds anything but letters,
+    digits, spaces and ``_ . / : - [ ] = + ,``: a quote, ``$``, ``&``, ``%``
+    and the like change the command in the quoted flag or in the shell that
+    runs it. The verify text then stays as it was, never a check that runs
     something else. Ceiling: only pytest tests get a check; other runners need
     the stored run table :func:`commands_for_tests` takes.
     """
@@ -96,13 +98,13 @@ def row_check(tests: Sequence[str] | None) -> str | None:
     if not all(file_of_test(t).endswith(PYTHON_SUFFIXES) for t in tests):
         return None
     commands = commands_for_tests(list(tests))
-    if len(commands) != 1 or any(ch in commands[0] for ch in _SHELL_EXPANDS):
+    if len(commands) != 1 or not _PLAIN_COMMAND.fullmatch(commands[0]):
         return None
     return commands[0]
 
 
-#: Characters a shell expands inside a double-quoted ``--check`` value.
-_SHELL_EXPANDS = frozenset('"$`\\!%')
+#: A check command every shell reads as typed, inside a double-quoted flag and when run.
+_PLAIN_COMMAND = re.compile(r"[\w ./:\-\[\]=+,]+")
 
 
 def row_step(
