@@ -267,5 +267,7 @@ def test_a_check_a_shell_would_change_or_cut_short_is_left_out() -> None:
         "tests/t.py::t%P%",
     ):
         assert row_check([odd]) is None
+    # A space inside one test id would split it in two once the shell runs it.
+    assert row_check(["tests/test_fmt.py::test_fmt[hello world]"]) is None
     # A Go test the pytest command would leave out: no check at all.
     assert row_check(["tests/test_a.py::test_x", "pkg/serve_test.go::TestServe"]) is None

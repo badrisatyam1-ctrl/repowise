@@ -82,10 +82,10 @@ def row_check(tests: Sequence[str] | None) -> str | None:
     """The one command that runs *tests*, for ``perf measure --check``.
 
     ``None`` without tests, when one of them is not a Python test (the check
-    would leave it out), or when the command holds anything but letters,
-    digits, spaces and ``_ . / : - [ ] = + ,``: a quote, ``$``, ``&``, ``%``
-    and the like change the command in the quoted flag or in the shell that
-    runs it. The verify text then stays as it was, never a check that runs
+    would leave it out), when a test id holds a space (the shell would split
+    it in two), or when the command holds anything but letters, digits,
+    spaces and ``_ . / : - [ ] = + ,``: a quote, ``$``, ``&``, ``%`` and the
+    like change the command in the quoted flag or in the shell that runs it. The verify text then stays as it was, never a check that runs
     something else. Ceiling: only pytest tests get a check; other runners need
     the stored run table :func:`commands_for_tests` takes.
     """
@@ -95,7 +95,9 @@ def row_check(tests: Sequence[str] | None) -> str | None:
     from repowise.core.test_runners import PYTHON_SUFFIXES
     from repowise.core.test_runners.packages import file_of_test
 
-    if not all(file_of_test(t).endswith(PYTHON_SUFFIXES) for t in tests):
+    if not all(
+        file_of_test(t).endswith(PYTHON_SUFFIXES) and not any(c.isspace() for c in t) for t in tests
+    ):
         return None
     commands = commands_for_tests(list(tests))
     if len(commands) != 1 or not _PLAIN_COMMAND.fullmatch(commands[0]):
