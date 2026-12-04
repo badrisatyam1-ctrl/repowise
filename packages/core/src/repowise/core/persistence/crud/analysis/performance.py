@@ -737,7 +737,11 @@ def _predicates(
 
     return [
         PerformanceOpportunity.repository_id == repository_id,
-        *(() if include_measured_hotspots else (not_(agent_hidden()),)),
+        *(
+            ()
+            if include_measured_hotspots
+            else (not_(agent_hidden()),)
+        ),
         ungated(
             "performance",
             PerformanceOpportunity.file_path,
