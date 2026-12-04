@@ -620,17 +620,30 @@ def _emit_comparison(
             }
         )
     else:
-        for line in _comparison_lines(result):
+        for line in _comparison_lines(result) + _context_lines(
+            check, machine, measured_at, baseline
+        ):
             click.echo(line)
-        if check is not None:
-            sides = "base and head" if check["base"] else "head"
-            click.echo(f"  check   `{check['command']}` passed on {sides}")
-        click.echo(_machine_line(machine, measured_at))
-        if baseline is not None and baseline.measured_at:
-            click.echo(f"  baseline measured {baseline.measured_at}")
     # Informational: a slower verdict exits 1 so an agent can branch on it.
     if result.verdict == "slower":
         raise click.exceptions.Exit(_EXIT_SLOWER)
+
+
+def _context_lines(
+    check: dict[str, Any] | None,
+    machine: dict[str, str],
+    measured_at: str,
+    baseline: Baseline | None,
+) -> list[str]:
+    """What the comparison ran under: the check it passed, the machine, the baseline's date."""
+    lines = []
+    if check is not None:
+        sides = "base and head" if check["base"] else "head"
+        lines.append(f"  check   `{check['command']}` passed on {sides}")
+    lines.append(_machine_line(machine, measured_at))
+    if baseline is not None and baseline.measured_at:
+        lines.append(f"  baseline measured {baseline.measured_at}")
+    return lines
 
 
 def _comparison_lines(result: Comparison) -> list[str]:
