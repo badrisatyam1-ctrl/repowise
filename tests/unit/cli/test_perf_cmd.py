@@ -421,6 +421,11 @@ def test_without_a_check_the_document_says_so(repo: Path, monkeypatch) -> None:
     _invoke("--save", "base", "--", "make")
     doc = json.loads(_invoke("--against", "base", "--format", "json", "--", "make").stdout)
     assert doc["check"] is None
+    # A check the baseline was never run with says nothing about the base.
+    calls = _fake_runner(monkeypatch, _steady(1.0))
+    result = _invoke("--against", "base", "--check", "check -q", "--format", "json", "--", "make")
+    assert result.exit_code == 2 and json.loads(result.stdout)["error"] == "check_mismatch"
+    assert calls == [] and calls.checks == []
 
 
 # --- perf check -------------------------------------------------------------

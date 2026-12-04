@@ -1606,7 +1606,7 @@ repowise perf measure --base-dir ../main-checkout -- python -m mypkg build
 | `--runs` | Timed runs per side, at least 4; with `--base-dir`, rounds (a result on the band's edge grows to twice this). | `10` |
 | `--warmup` | Untimed runs per side before the timed ones. | `1` |
 | `--timeout` | Seconds one run may take; the run's whole process tree is killed after it. | `600` |
-| `--check CMD` | A behaviour check (the tests covering the change) run once on each side before timing. `--save` stores it and `--against` runs it again unless given its own; a different one is refused. | |
+| `--check CMD` | A behaviour check (the tests covering the change) run once on each side before timing. `--save` stores it and `--against` reruns it; any other check, or one for a baseline saved without a check, is refused. | |
 | `--format` | `table` or `json`. | `table` |
 
 - Pass exactly one of `--save`, `--against` and `--base-dir`.

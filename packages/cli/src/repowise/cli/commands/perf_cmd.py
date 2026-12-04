@@ -174,7 +174,7 @@ def perf_measure_command(
     fails on head twice the verdict is Behaviour changed and nothing is timed.
     A base that fails its check, or a head check that times out or passes on
     its second run (flaky), is refused. --save stores the check and
-    --against runs it again unless given its own.
+    --against reruns the check the baseline passed and refuses any other.
 
     Exit codes: 0 saved, faster, noise or too cheap; 1 slower or behaviour
     changed; 2 nothing could be measured (a run failed or timed out, a bad
@@ -342,8 +342,7 @@ def _against(job: _Job, name: str) -> None:
     check = _against_check(job, baseline)
     checked = None
     if check:
-        base_state = "passed" if baseline.check == check else None
-        checked = job.check_head(check, base_state, baseline=baseline.name)
+        checked = job.check_head(check, "passed", baseline=baseline.name)
     job.announce(paired=False)
     head = job.collect()
     if _same_code(baseline.side, head):
@@ -359,15 +358,22 @@ def _against(job: _Job, name: str) -> None:
 
 
 def _against_check(job: _Job, baseline: Baseline) -> str | None:
-    """The check to run on head: the one typed, else the one the baseline passed."""
-    if job.check and baseline.check and job.check != baseline.check:
+    """The check to run on head: the one the baseline passed. A different one,
+    or one the baseline was never checked with, is refused: a head failing it
+    would say nothing about whether behaviour changed."""
+    if job.check and job.check != baseline.check:
+        saved = (
+            f"was checked with `{baseline.check}`"
+            if baseline.check
+            else "was saved without a check"
+        )
         cannot_evaluate(
             job.fmt,
             "check_mismatch",
-            f"baseline {baseline.name!r} was checked with `{baseline.check}`, not "
-            f"`{job.check}`; drop --check to reuse it or save a new baseline",
+            f"baseline {baseline.name!r} {saved}, not `{job.check}`; drop --check to "
+            "reuse its check, or save the baseline again with this one",
         )
-    return job.check or baseline.check
+    return baseline.check
 
 
 def _check_machine(fmt: str, saved: dict[str, str], current: dict[str, str]) -> None:
